@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: trainer-2
+  labels:
+    kubeai.io/required-same-node: "true"
+    kubeai.io/training-job: distributed-training-1
+spec:
+  schedulerName: kubeai-scheduler
+  containers:
+    - name: trainer
+      image: nginx
+      resources:
+        requests:
+          cpu: 100m
+          memory: 64Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: trainer-3
+  labels:
+    kubeai.io/required-same-node: "true"
+    kubeai.io/training-job: distributed-training-1
+spec:
+  schedulerName: kubeai-scheduler
+  containers:
+    - name: trainer
+      image: nginx
+      resources:
+        requests:
+          cpu: 100m
+          memory: 64Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi

@@ -7,11 +7,13 @@ import (
 
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/kube-scheduler/framework"
+	fwk "k8s.io/kube-scheduler/framework"
+
+	"github.com/laifuliu/kubeai-custom-scheduler/pkg/plugins/names"
 )
 
 const (
-	PluginName = "SameNode"
+	Name = names.SameNode
 
 	RequiredSameNodeLabel = "kubeai.io/required-same-node"
 	TrainingJobLabel      = "kubeai.io/training-job"
@@ -32,16 +34,16 @@ type SameNodePlugin struct {
 
 // Verify that SameNodePlugin implements the required interfaces.
 var (
-	_ framework.FilterPlugin  = (*SameNodePlugin)(nil)
-	_ framework.ReservePlugin = (*SameNodePlugin)(nil)
+	_ fwk.FilterPlugin  = (*SameNodePlugin)(nil)
+	_ fwk.ReservePlugin = (*SameNodePlugin)(nil)
 )
 
 // New creates a new SameNodePlugin.
 func New(
 	_ context.Context,
 	_ runtime.Object,
-	_ framework.Handle,
-) (framework.Plugin, error) {
+	_ fwk.Handle,
+) (fwk.Plugin, error) {
 	return &SameNodePlugin{
 		placement:    make(map[string]string),
 		reservations: make(map[string]map[string]struct{}),
@@ -49,17 +51,17 @@ func New(
 }
 
 // Name returns the name of this plugin.
-func (p *SameNodePlugin) Name() string {
-	return PluginName
+func (pl *SameNodePlugin) Name() string {
+	return Name
 }
 
 // Filter checks whether a Node is allowed for a training Pod.
-func (p *SameNodePlugin) Filter(
+func (pl *SameNodePlugin) Filter(
 	_ context.Context,
-	_ framework.CycleState,
+	_ fwk.CycleState,
 	pod *v1.Pod,
-	nodeInfo framework.NodeInfo,
-) *framework.Status {
+	nodeInfo fwk.NodeInfo,
+) *fwk.Status {
 
 	// Only enforce same-node placement for opted-in Pods.
 	if pod.Labels[RequiredSameNodeLabel] != "true" {
@@ -68,23 +70,23 @@ func (p *SameNodePlugin) Filter(
 
 	jobKey, err := getJobKey(pod)
 	if err != nil {
-		return framework.NewStatus(
-			framework.UnschedulableAndUnresolvable,
+		return fwk.NewStatus(
+			fwk.UnschedulableAndUnresolvable,
 			err.Error(),
 		)
 	}
 
 	node := nodeInfo.Node()
 	if node == nil {
-		return framework.NewStatus(
-			framework.Error,
+		return fwk.NewStatus(
+			fwk.Error,
 			"node information is unavailable",
 		)
 	}
 
-	p.mu.RLock()
-	selectedNode, exists := p.placement[jobKey]
-	p.mu.RUnlock()
+	pl.mu.RLock()
+	selectedNode, exists := pl.placement[jobKey]
+	pl.mu.RUnlock()
 
 	// No Node has been selected for this Job yet.
 	if !exists {
@@ -93,8 +95,8 @@ func (p *SameNodePlugin) Filter(
 
 	// All Pods in this Job must use the same Node.
 	if selectedNode != node.Name {
-		return framework.NewStatus(
-			framework.Unschedulable,
+		return fwk.NewStatus(
+			fwk.Unschedulable,
 			fmt.Sprintf(
 				"training Job %s is already assigned to Node %s",
 				jobKey,
@@ -107,12 +109,12 @@ func (p *SameNodePlugin) Filter(
 }
 
 // Reserve records the selected Node for a training Job.
-func (p *SameNodePlugin) Reserve(
+func (pl *SameNodePlugin) Reserve(
 	_ context.Context,
-	_ framework.CycleState,
+	_ fwk.CycleState,
 	pod *v1.Pod,
 	nodeName string,
-) *framework.Status {
+) *fwk.Status {
 
 	if pod.Labels[RequiredSameNodeLabel] != "true" {
 		return nil
@@ -120,23 +122,23 @@ func (p *SameNodePlugin) Reserve(
 
 	jobKey, err := getJobKey(pod)
 	if err != nil {
-		return framework.NewStatus(
-			framework.UnschedulableAndUnresolvable,
+		return fwk.NewStatus(
+			fwk.UnschedulableAndUnresolvable,
 			err.Error(),
 		)
 	}
 
 	podKey := getPodKey(pod)
 
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	pl.mu.Lock()
+	defer pl.mu.Unlock()
 
 	// Check whether another Pod from this Job has already selected
 	// a different Node.
-	if selectedNode, exists := p.placement[jobKey]; exists {
+	if selectedNode, exists := pl.placement[jobKey]; exists {
 		if selectedNode != nodeName {
-			return framework.NewStatus(
-				framework.Unschedulable,
+			return fwk.NewStatus(
+				fwk.Unschedulable,
 				fmt.Sprintf(
 					"training Job %s is assigned to Node %s, not %s",
 					jobKey,
@@ -147,23 +149,23 @@ func (p *SameNodePlugin) Reserve(
 		}
 	} else {
 		// This is the first Pod from this Job.
-		p.placement[jobKey] = nodeName
+		pl.placement[jobKey] = nodeName
 	}
 
-	if p.reservations[jobKey] == nil {
-		p.reservations[jobKey] = make(map[string]struct{})
+	if pl.reservations[jobKey] == nil {
+		pl.reservations[jobKey] = make(map[string]struct{})
 	}
 
-	p.reservations[jobKey][podKey] = struct{}{}
+	pl.reservations[jobKey][podKey] = struct{}{}
 
 	return nil
 }
 
 // Unreserve removes the reservation made by a Pod when a later
 // scheduling stage fails.
-func (p *SameNodePlugin) Unreserve(
+func (pl *SameNodePlugin) Unreserve(
 	_ context.Context,
-	_ framework.CycleState,
+	_ fwk.CycleState,
 	pod *v1.Pod,
 	nodeName string,
 ) {
@@ -178,16 +180,16 @@ func (p *SameNodePlugin) Unreserve(
 
 	podKey := getPodKey(pod)
 
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	pl.mu.Lock()
+	defer pl.mu.Unlock()
 
-	delete(p.reservations[jobKey], podKey)
+	delete(pl.reservations[jobKey], podKey)
 
 	// Only remove the Job placement if no other Pod still holds
 	// a reservation for this Job.
-	if len(p.reservations[jobKey]) == 0 {
-		delete(p.reservations, jobKey)
-		delete(p.placement, jobKey)
+	if len(pl.reservations[jobKey]) == 0 {
+		delete(pl.reservations, jobKey)
+		delete(pl.placement, jobKey)
 	}
 }
 
