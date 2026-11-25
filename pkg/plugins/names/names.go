@@ -1,6 +1,7 @@
 package names
 
 const (
-	SameNode = "SameNode"
-	CPURatio = "CPURatio"
+	SameNode         = "SameNode"
+	CPURatio         = "CPURatio"
+	CustomPostFilter = "CustomPostFilter"
 )
