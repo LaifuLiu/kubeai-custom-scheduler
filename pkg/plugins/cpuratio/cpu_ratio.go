@@ -36,7 +36,7 @@ func (pl *CPURatio) Name() string {
 }
 
 // Score calculates a Node's free CPU ratio.
-func (p *CPURatio) Score(
+func (pl *CPURatio) Score(
 	ctx context.Context,
 	state fwk.CycleState,
 	pod *v1.Pod,
@@ -66,6 +66,6 @@ func (p *CPURatio) Score(
 }
 
 // ScoreExtensions returns nil because this plugin doesn't implement NormalizeScore.
-func (p *CPURatio) ScoreExtensions() framework.ScoreExtensions {
+func (pl *CPURatio) ScoreExtensions() framework.ScoreExtensions {
 	return nil
 }
