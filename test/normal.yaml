@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: normal-trainer-with-custom-scheduler
+  labels:
+    kubeai.io/required-same-node: "true"
+    kubeai.io/training-job: custom-scheduler
+spec:
+  schedulerName: kubeai-scheduler
+  priorityClassName: kubeai-normal
+  containers:
+    - name: trainer
+      image: nginx
+      resources:
+        requests:
+          cpu: 2000m
+          memory: 64Mi
+        limits:
+          cpu: 2000m
+          memory: 64Mi

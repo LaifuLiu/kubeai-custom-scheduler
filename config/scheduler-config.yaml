@@ -12,12 +12,9 @@ profiles:
 
   - schedulerName: kubeai-scheduler
     plugins:
-      filter:
+      multiPoint:
         enabled:
           - name: SameNode
-      reserve:
+      postFilter:
         enabled:
-          - name: SameNode
-      score:
-        enabled:
-          - name: CPURatio
+          - name: CustomPostFilter

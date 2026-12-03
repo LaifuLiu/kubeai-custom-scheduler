@@ -1,19 +1,20 @@
 apiVersion: v1
 kind: Pod
 metadata:
-  name: same-node-test
+  name: high-trainer-with-custom-scheduler
   labels:
     kubeai.io/required-same-node: "true"
-    kubeai.io/training-job: test-job
+    kubeai.io/training-job: custom-scheduler
 spec:
   schedulerName: kubeai-scheduler
+  priorityClassName: kubeai-high
   containers:
-    - name: nginx
+    - name: trainer
       image: nginx
       resources:
         requests:
-          cpu: 100m
+          cpu: 3000m
           memory: 64Mi
         limits:
-          cpu: 200m
-          memory: 128Mi
+          cpu: 3000m
+          memory: 64Mi
