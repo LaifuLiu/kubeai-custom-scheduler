@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-pdb-app
+  template:
+    metadata:
+      name: normal-trainer-with-custom-scheduler
+      labels:
+        kubeai.io/required-same-node: "true"
+        kubeai.io/training-job: custom-scheduler
+        app: my-pdb-app
+      spec:
+        schedulerName: kubeai-scheduler
+        priorityClassName: kubeai-normal
+        containers:
+          - name: trainer
+            image: nginx
+            resources:
+              requests:
+                cpu: 2000m
+                memory: 64Mi
+              limits:
+                cpu: 2000m
+                memory: 64Mi

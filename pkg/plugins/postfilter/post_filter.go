@@ -63,6 +63,21 @@ func (pl *CustomPostFilter) PostFilter(
 	// 3. Evaluate possible victim sets.
 	// 4. Select a suitable Node for preemption.
 
+	pdbs, err := getAllPDBs(pl.pdbLister)
+
+	if err != nil {
+		klog.Errorf(
+			"CustomPostFilter: Failed to list PDBs in namespace %s: %v",
+			pod.Namespace,
+			err,
+		)
+
+		return nil, fwk.NewStatus(
+			fwk.Error,
+			"failed to list PDBs: "+err.Error(),
+		)
+	}
+
 	// Get all Nodes from the scheduler's snapshot.
 	nodeInfos, err := pl.handle.SnapshotSharedLister().
 		NodeInfos().
@@ -92,21 +107,6 @@ func (pl *CustomPostFilter) PostFilter(
 			"CustomPostFilter: Examining potential victim Pods on Node %s",
 			node.Name,
 		)
-
-		pdbs, err := getAllPDBs(pl.pdbLister)
-
-		if err != nil {
-			klog.Errorf(
-				"CustomPostFilter: Failed to list PDBs in namespace %s: %v",
-				pod.Namespace,
-				err,
-			)
-
-			return nil, fwk.NewStatus(
-				fwk.Error,
-				"failed to list PDBs: "+err.Error(),
-			)
-		}
 
 		selectedVictims, simulationStatus := pl.simulatePreemption(
 			ctx,
